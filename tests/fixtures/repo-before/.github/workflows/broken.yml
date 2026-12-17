@@ -1,0 +1,6 @@
+name: Broken
+on: pull_request_target
+jobs:
+  x:
+    steps: [unclosed
+      - run: echo

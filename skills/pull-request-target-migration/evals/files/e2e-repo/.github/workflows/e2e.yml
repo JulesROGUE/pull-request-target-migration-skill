@@ -1,0 +1,13 @@
+name: E2E
+on: [push, pull_request_target]
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+      - run: npm ci && npx playwright test
+        env:
+          API_KEY: ${{ secrets.STAGING_API_KEY }}

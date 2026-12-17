@@ -1,0 +1,22 @@
+{
+  "name": "julesrogue-pr-target-migration",
+  "description": "Agent Skill to migrate pull_request_target workflows blocked by default since December 2026.",
+  "owner": {
+    "name": "Jules ROGUE",
+    "url": "https://github.com/JulesROGUE"
+  },
+  "plugins": [
+    {
+      "name": "pull-request-target-migration",
+      "source": "./",
+      "description": "Scans .github/workflows offline, picks a safe recipe per pull_request_target workflow (pull_request, pull_request + workflow_run split, or hardened and allowlisted file), patches the YAML and re-scans to verify.",
+      "version": "1.0.0",
+      "author": {
+        "name": "Jules ROGUE"
+      },
+      "license": "MIT",
+      "keywords": ["github-actions", "ci", "security", "pull_request_target", "workflow_run", "agent-skills"],
+      "category": "security"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+name: "PR title"
+on:
+  pull_request_target:
+    types:
+      - opened
+      - edited
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check conventional title
+        run: |
+          echo "Checking title"
+          echo "${{ github.event.pull_request.title }}" | grep -Eq '^(feat|fix|docs|chore)(\(.+\))?: '

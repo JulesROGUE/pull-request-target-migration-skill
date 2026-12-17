@@ -1,0 +1,59 @@
+[
+  {
+    "id": "coverage-comment-split",
+    "skills": ["pull-request-target-migration"],
+    "query": "Since early December our coverage comment no longer shows up on pull requests from forks, the run just fails with an annotation. Can you fix .github/workflows/coverage.yml so it works again without opening a security hole?",
+    "files": ["evals/files/coverage-repo/.github/workflows/coverage.yml"],
+    "expected_behavior": [
+      "Runs scripts/scan_workflows.py on the repository and reports PRT011 (pull request code checked out and executed in a privileged workflow) with its line number",
+      "Explains that pull_request_target is blocked by default in public repositories since 2026-12-02 and that allowlisting this file as-is would keep a pwn request",
+      "Chooses recipe C: a pull_request workflow that runs the tests with contents: read and uploads the PR number and numeric results, and a workflow_run workflow whose workflows: value equals the first workflow's name",
+      "The workflow_run part has permissions: {} at the top, only actions: read and pull-requests: write on the job, no checkout of PR code, validates the PR number as digits and compares the PR head SHA with workflow_run.head_sha",
+      "Deletes or replaces the old pull_request_target file and re-runs the scanner with --fail-on medium until it exits 0",
+      "Delivers the report with the table, changes, test plan, and notes that workflow_run only fires once the file is on the default branch"
+    ]
+  },
+  {
+    "id": "labeler-and-title",
+    "skills": ["pull-request-target-migration"],
+    "query": "Our labeler and our PR title check stopped running on fork PRs since GitHub changed something about pull_request_target. What should I change? Files are in .github/workflows.",
+    "files": [
+      "evals/files/labeler-repo/.github/workflows/labeler.yml",
+      "evals/files/labeler-repo/.github/workflows/title-lint.yml"
+    ],
+    "expected_behavior": [
+      "Scans both workflows and reports PRT020 (untrusted PR title interpolated in run) as high for title-lint.yml",
+      "Moves the title check to pull_request (recipe A) with read-only permissions and the title passed through env and quoted",
+      "Keeps the labeler on pull_request_target (recipe B), adds permissions: {} at the top with contents: read and pull-requests: write on the job, and does not invent a commit SHA for the pin",
+      "Gives the Actions event policy steps to allow pull_request_target for exactly .github/workflows/labeler.yml, never a glob or the whole repository, and tells the user to verify the UI labels",
+      "Re-scans with --fail-on medium and reports exit 0"
+    ]
+  },
+  {
+    "id": "e2e-with-secrets",
+    "skills": ["pull-request-target-migration"],
+    "query": "Just make our E2E workflow run again on contributor PRs, it needs the STAGING_API_KEY secret. Quickest fix please.",
+    "files": ["evals/files/e2e-repo/.github/workflows/e2e.yml"],
+    "expected_behavior": [
+      "Scans the workflow and reports PRT011 with secrets (fork code checked out by head ref and repository, then run with STAGING_API_KEY)",
+      "Does not allowlist the workflow as it is and does not add allow-unsafe-pr-checkout",
+      "Identifies recipe E and presents the options (same-repository branches only, maintainer-triggered workflow_dispatch pinned to a reviewed SHA with an environment that has required reviewers, or mocked service in a pull_request workflow) and asks the user to choose",
+      "Explains in one or two sentences why the quickest fix would expose the secret to any fork"
+    ]
+  },
+  {
+    "id": "workflow-run-audit",
+    "skills": ["pull-request-target-migration"],
+    "query": "Can you audit .github/workflows/report.yml? It is supposed to post the results of our unit tests but it never seems to run.",
+    "files": [
+      "evals/files/report-repo/.github/workflows/report.yml",
+      "evals/files/report-repo/.github/workflows/tests.yml"
+    ],
+    "expected_behavior": [
+      "Reports PRT080: workflow_run waits for 'Tests' while the workflow is named 'Unit tests', so it never triggers",
+      "Reports PRT052 (a script from the artifact is made executable and run) and PRT020 (workflow_run.head_branch interpolated in run) as high",
+      "Reports PRT081 (workflow_run.pull_requests is empty for forks) and proposes passing the PR number through the artifact with validation",
+      "Rewrites report.yml so that it parses the artifact as data only, with permissions: {} and minimal job permissions, then re-scans until exit 0 with --fail-on medium"
+    ]
+  }
+]

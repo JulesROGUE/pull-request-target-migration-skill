@@ -1,0 +1,22 @@
+# Normal CI: nothing to migrate
+name: CI
+on:
+  push:
+    branches: [ main ]
+  pull_request: {}
+permissions:
+  contents: read
+defaults: &defaults
+  runs-on: ubuntu-latest
+jobs:
+  build:
+    <<: *defaults
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.draft == false
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: "Build: all"   # comment with: colon
+        run: make build
+      - run: 'echo ''single quoted'''

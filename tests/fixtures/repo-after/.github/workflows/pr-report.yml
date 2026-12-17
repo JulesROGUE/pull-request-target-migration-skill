@@ -1,0 +1,68 @@
+# Recipe C, part 2 of 2: privileged workflow (must live on the default branch).
+# Never checks out or runs pull request code. Treats the artifact as untrusted
+# data: validates the PR number, checks the PR head is still the tested commit,
+# validates the numbers and builds the comment itself (no text from part 1).
+# Keeps ONE comment per PR (finds its own marker among github-actions[bot] comments).
+name: PR report
+on:
+  workflow_run:
+    workflows: ["PR checks"] # must equal the exact `name:` of part 1
+    types: [completed]
+permissions: {}
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read # download the artifact of the other run
+      pull-requests: write # create or update the comment
+    steps:
+      - name: Download results (untrusted data)
+        uses: actions/download-artifact@v4 # PIN: full commit SHA
+        with:
+          name: pr-report
+          path: pr-report
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Validate and comment
+        uses: actions/github-script@v7 # PIN: full commit SHA
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        with:
+          script: |
+            const fs = require('fs');
+            const raw = fs.readFileSync('pr-report/pr_number', 'utf8').trim();
+            if (!/^\d{1,10}$/.test(raw)) {
+              core.setFailed('Invalid PR number in artifact');
+              return;
+            }
+            const pull_number = Number(raw);
+            const { owner, repo } = context.repo;
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number });
+            if (pr.head.sha !== process.env.HEAD_SHA) {
+              core.notice('PR head moved since the tested commit: no comment.');
+              return;
+            }
+            let data;
+            try {
+              data = JSON.parse(fs.readFileSync('pr-report/summary.json', 'utf8'));
+            } catch (e) {
+              core.setFailed('summary.json is not valid JSON');
+              return;
+            }
+            if (data === null || typeof data !== 'object') data = {};
+            const pct = (v) => (typeof v === 'number' && v >= 0 && v <= 100 ? v.toFixed(1) + ' %' : 'n/a');
+            const marker = '<!-- pr-report:coverage -->';
+            const body = [
+              marker,
+              '### Coverage',
+              `Lines: ${pct(data.lines)} · Branches: ${pct(data.branches)}`,
+              `Commit: ${process.env.HEAD_SHA.slice(0, 7)}`,
+            ].join('\n');
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: pull_number, per_page: 100 });
+            const mine = comments.find((c) => c.user && c.user.login === 'github-actions[bot]' && c.body && c.body.startsWith(marker));
+            if (mine) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number: pull_number, body });
+            }

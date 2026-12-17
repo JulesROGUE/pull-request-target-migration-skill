@@ -1,0 +1,36 @@
+# Recipe C, part 1 of 2: unprivileged workflow.
+# Runs the pull request code with a read-only token and no secrets,
+# then hands plain data (PR number + numbers) to part 2 through an artifact.
+# Adapt: keep the old trigger filters and job id (required status checks match
+# the job name), the setup steps, the test command and how summary.json is built.
+name: PR checks
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4 # PIN: replace with the full commit SHA of the release you use
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4 # keep the project's own setup steps
+        with:
+          node-version: 22
+      - name: Run tests with coverage
+        # Jest flag shown; Vitest: --coverage.reporter=json-summary
+        run: npm ci && npm test -- --coverage --coverageReporters=json-summary
+      - name: Save results for the privileged workflow
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          mkdir -p pr-report
+          printf '%s\n' "$PR_NUMBER" > pr-report/pr_number
+          node -e "const s=require('./coverage/coverage-summary.json');require('fs').writeFileSync('pr-report/summary.json',JSON.stringify({lines:s.total.lines.pct,branches:s.total.branches.pct}))"
+      - uses: actions/upload-artifact@v4 # PIN: full commit SHA
+        with:
+          name: pr-report
+          path: pr-report/
+          retention-days: 3

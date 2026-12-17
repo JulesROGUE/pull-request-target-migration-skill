@@ -1,0 +1,36 @@
+name: E2E
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number, after review
+        required: true
+      sha:
+        description: Exact reviewed head commit SHA (40 hex)
+        required: true
+permissions:
+  contents: read
+jobs:
+  e2e:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    environment: e2e-staging # required reviewers configured on this environment
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate inputs
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          PR: ${{ inputs.pr }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          [[ "$PR" =~ ^[0-9]+$ ]] || { echo "invalid PR number"; exit 1; }
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "invalid SHA"; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.sha || github.sha }}
+          persist-credentials: false
+      - run: npm ci && npx playwright test
+        env:
+          API_KEY: ${{ secrets.STAGING_API_KEY }}

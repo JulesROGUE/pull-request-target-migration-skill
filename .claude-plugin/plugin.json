@@ -1,0 +1,13 @@
+{
+  "name": "pull-request-target-migration",
+  "description": "Agent Skill to migrate pull_request_target workflows, blocked by default in public repositories since 2 December 2026, to a safe setup, with an offline scanner and a verification loop.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Jules ROGUE",
+    "url": "https://github.com/JulesROGUE"
+  },
+  "homepage": "https://github.com/JulesROGUE/pull-request-target-migration-skill",
+  "repository": "https://github.com/JulesROGUE/pull-request-target-migration-skill",
+  "license": "MIT",
+  "keywords": ["github-actions", "ci", "security", "pull_request_target", "workflow_run", "agent-skills"]
+}

@@ -1,0 +1,27 @@
+# Recipe B: keep pull_request_target for metadata-only automation, hardened,
+# then allowlist THIS exact file with an Actions event policy.
+# Allowed here: labels, triage, welcome comments, reading PR metadata via the API.
+# Never here: checking out or running pull request code, untrusted ${{ }} in run.
+name: Labeler
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+permissions: {}
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # read the labeler config from the base branch
+      pull-requests: write # add labels
+    steps:
+      - uses: actions/labeler@v5 # PIN: replace with the full commit SHA of the release you use
+      - name: Greet first-time contributors (example of safe input handling)
+        if: github.event.action == 'opened'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
+        run: |
+          if [ "$AUTHOR_ASSOCIATION" = "FIRST_TIME_CONTRIBUTOR" ]; then
+            gh pr comment "$PR_URL" --body "Thanks for your first contribution! A maintainer will review it soon."
+          fi
